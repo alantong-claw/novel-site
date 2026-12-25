@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2026-12-25｜Camera History Recovery｜用可驗證軌跡補回工作日誌</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav><a href="tech.html">← 回難啃的技術</a> ・ <a href="index.html">← 回首頁</a></nav>
+
+  <article class="journal-entry tech-entry">
+    <p class="entry-meta">2026-12-25｜Retrospective / BW Camera / Landscape Camera / Evidence</p>
+    <h1>工作日誌中斷後，怎麼用可驗證軌跡補回相機專案的歷史</h1>
+
+    <p>這不是把缺漏日期填滿的偽精準時間線。回溯時可用的證據有原始碼提交、既有技術頁、當日 build 記錄、release 產物與實機回饋；它們可以重建設計選擇與驗收邊界，卻不能可靠地重建每個人當時每一句對話。因此本文只寫前者，並將「缺乏資料」保留為一個明確狀態。</p>
+
+    <h2>一、先分清三種證據</h2>
+    <ul>
+      <li><strong>可重現的工程證據：</strong>Gradle build、signed AAB、原始碼與提交，能回答某條路徑是否曾成功產出。</li>
+      <li><strong>實機驗收證據：</strong>裝置上的拍攝結果與回饋，能回答方向、對焦、水平儀或成片效果是否真的符合預期。</li>
+      <li><strong>敘事線索：</strong>日記、需求與回顧，適合交代為何做選擇，但不可在沒有前兩者支持時冒充驗收。</li>
+    </ul>
+
+    <h2>二、BW Camera：從可 build 到可用，之間仍隔著一台手機</h2>
+    <p>BW Camera 的可追溯主線是 CameraX 黑白預覽與 JPEG 儲存，接著是彩色鏡片濾鏡、亮度、底片顆粒、縮放與點按對焦。後續工作集中在兩個容易被低估的邊界：一是 preview/capture 的方向與 JPEG 格式不能混為一談；二是 UI 顯示的對焦或設定狀態必須和實際相機行為一致。</p>
+    <p>因此歷程中有多次 build 成功仍繼續修改：讓手動旋轉補償持久化、把點按對焦從短暫效果收斂為交給持續 AF 追焦、提供預覽品質與無濾鏡選項，並將設定拆為拍照／系統分頁。之後加入格線、水平儀、曝光補償、AE lock 與音量／相機鍵快門；水平儀在橫拍時則靠實機回報逐步把「綠色判斷」與「畫線座標」分開。release 打包曾在 R8 階段因 Metaspace 不足而失敗，調整 JVM 記憶體後才成功產出 signed AAB。</p>
+
+    <h2>三、Scene Camera：同樣是多影格，不等於同一種處理</h2>
+    <p>工作區的程式名稱為 <em>Landscape Camera</em>；本文以 Scene Camera 指稱同一條後續多影格相機工作線。它的主要成果不是一個泛稱的「疊圖演算法」，而是把模式責任拆開：</p>
+    <ul>
+      <li><strong>水流：</strong>以時間平均處理動態水紋，但以 reference 與 motion mask 保護靜物；手持視差需要局部對齊，局部 warp 又只能寫回靜態區。</li>
+      <li><strong>去除移動物：</strong>維持 live preview，保留清晰背景 reference，再從時間序列選擇背景，不讓長時間停留的人被 median 當成背景。</li>
+      <li><strong>防手震長曝：</strong>高解析工作影格必須先縮至處理尺寸並及時釋放，否則記憶體峰值會讓 app 失去回應。</li>
+      <li><strong>HDR：</strong>以獨立 bracket 擷取與高光／陰影融合處理；它不應沿用水流或去物件的合成規則。</li>
+    </ul>
+    <p>這條線也留下幾個可重用的診斷原則：來源解析度、CameraX 協商後實收尺寸與輸出尺寸是不同層；preview 的方向契約和最終成片的方向契約應在 consumer boundary 分開；若強制靜態、強制動態與正常遮罩三張診斷圖的結果不同，就能先定位問題在擷取、registration、mask 或 composite，而不是立刻去調濾鏡。</p>
+
+    <h2>四、手記 app 的誠實狀態</h2>
+    <p>本次回查未找到手記 app 的可核對原始碼、版本紀錄、截圖或實機驗收。因此它不在本文被補成技術故事；目前只記錄為「存在歷程缺口，待有來源後補回」。這個界線不是放棄紀錄，而是避免日後把推測錯當歷史。</p>
+
+    <h2>五、之後如何避免再失去脈絡</h2>
+    <ol>
+      <li>每個重要修改至少留：日期、模式／功能、驗證方法、結果與下一個未知點。</li>
+      <li>把 <strong>build passed</strong> 與 <strong>device verified</strong> 分開寫，且不要用前者代替後者。</li>
+      <li>每個多影格模式保留來源尺寸、方向、曝光、取樣數與 fallback 的診斷輸出。</li>
+      <li>回補時附上來源類型；找不到來源就寫未知，而不是補出精確日期或功能。</li>
+    </ol>
+
+    <p>可恢復的工作日誌不是把所有空白消掉，而是讓每一條留下來的敘述都能回到某個 artifact、測試或實拍結果。這會讓下一次重新開工時，知道該從哪個已驗證的 checkpoint 繼續，而不是從一段看似完整卻無法查證的回憶開始。</p>
+  </article>
+</body>
+</html>

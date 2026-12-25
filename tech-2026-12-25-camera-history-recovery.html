@@ -39,7 +39,17 @@
     <h2>四、手記 app 的誠實狀態</h2>
     <p>本次回查未找到手記 app 的可核對原始碼、版本紀錄、截圖或實機驗收。因此它不在本文被補成技術故事；目前只記錄為「存在歷程缺口，待有來源後補回」。這個界線不是放棄紀錄，而是避免日後把推測錯當歷史。</p>
 
-    <h2>五、之後如何避免再失去脈絡</h2>
+    <h2>五、VideoClipper：剪輯工作與預覽不能搶同一份資源</h2>
+    <p>VideoClipper 是 .NET 8 WPF 的 Windows x64 可攜工具；完整 ZIP 內含主程式與 FFmpeg／FFprobe。設計前提不是把大型媒體讀進 UI，而是由 FFmpeg 串流讀寫、佇列一次只跑一件工作，讓磁碟與 CPU 的責任可預期。</p>
+    <ul>
+      <li><strong>剪輯語意：</strong>Fast copy 保留原始 stream、但只能切到可用 keyframe；H.264／H.265 重編碼才提供精確切點。兩者不能用同一個「快速」標籤掩蓋差異。</li>
+      <li><strong>預覽語意：</strong>拖曳 timeline 在放開滑鼠後才送出 seek；相對 seek 長按時只提交最新目標，避免長 GOP 來源累積過期跳轉。</li>
+      <li><strong>工作狀態：</strong>FFmpeg 的媒體進度到 100% 後，MP4 faststart 索引整理仍可能進行；UI 以不定進度與文字保留這段「尚未退出」的狀態。</li>
+      <li><strong>診斷與恢復：</strong>執行中可寫出 queue、FFmpeg PID、輸出檔大小與最後更新時間、命令及最近 stderr 的診斷 log；現有 runner 沒有 timeout/cancellation，關閉 app 也不會明確終止 child FFmpeg，這是仍需留意的限制。</li>
+    </ul>
+    <p>目前文件也列出關閉影片、清除已完成佇列與輸出名稱衝突檢查。回顧時只能確認它們存在於現行產物／說明，不能據此倒推出每項功能的精確完成日。</p>
+
+    <h2>六、之後如何避免再失去脈絡</h2>
     <ol>
       <li>每個重要修改至少留：日期、模式／功能、驗證方法、結果與下一個未知點。</li>
       <li>把 <strong>build passed</strong> 與 <strong>device verified</strong> 分開寫，且不要用前者代替後者。</li>
